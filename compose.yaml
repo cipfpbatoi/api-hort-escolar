@@ -1,0 +1,35 @@
+name: api-hort-escolar
+services:
+  laravel:
+    build:
+      context: .
+      dockerfile: laravel/Dockerfile
+    ports:
+      - "127.0.0.1:8087:8000"
+    environment:
+      APP_ENV: local
+      APP_NAME: "API de l'hort escolar"
+      APP_URL: http://127.0.0.1:8087
+      DB_CONNECTION: sqlite
+      DB_DATABASE: /data/hort.sqlite
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(file_get_contents('http://127.0.0.1:8000/api/v1/parcelles') === false ? 1 : 0);"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  django:
+    build:
+      context: .
+      dockerfile: django/Dockerfile
+    ports:
+      - "127.0.0.1:8088:8000"
+    environment:
+      HORT_DB: /data/hort.sqlite
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/v1/parcelles', timeout=2).close()"]
+      interval: 3s
+      timeout: 2s
+      retries: 20

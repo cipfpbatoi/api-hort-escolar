@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")"
+cos=$(mktemp)
+trap 'rm -f -- "$cos"' EXIT
+
+peticio() {
+    local esperat=$1 cas=$2 codi format=application/json
+    shift 2
+    if [[ "$cas" == "visor" ]]; then
+        format=text/html
+    fi
+    codi=$(curl --silent --show-error --max-time 10 --output "$cos" --write-out '%{http_code}' \
+        -H "Accept: $format" "$@")
+    if [[ "$codi" != "$esperat" ]]; then
+        printf 'S’esperava %s i s’ha rebut %s (%s)\n' "$esperat" "$codi" "$cas" >&2
+        sed -n '1,12p' "$cos" >&2
+        return 1
+    fi
+    if [[ "$cas" != "visor" ]]; then
+        docker compose exec -T django python /demo/comprova_json.py "$cas" <"$cos"
+    fi
+    printf '  %s  %s\n' "$codi" "$cas" >&2
+}
+
+estat_db() {
+    local servei=$1 id=$2
+    if [[ "$servei" == laravel ]]; then
+        docker compose exec -T laravel php -r '
+            $db = new PDO("sqlite:/data/hort.sqlite");
+            $total = $db->query("SELECT COUNT(*) FROM regs")->fetchColumn();
+            $consulta = $db->prepare("SELECT regs.parcella_id, regs.litres, users.email
+                FROM regs JOIN users ON users.id = regs.usuari_id WHERE regs.id = ?");
+            $consulta->execute([(int) $argv[1]]);
+            $reg = $consulta->fetch(PDO::FETCH_NUM);
+            echo $total, "\n";
+            if ($reg) echo implode("|", $reg), "\n";
+        ' -- "$id"
+    else
+        docker compose exec -T django python -c '
+import sqlite3, sys
+with sqlite3.connect("/data/hort.sqlite") as db:
+    print(db.execute("SELECT COUNT(*) FROM regs").fetchone()[0])
+    row = db.execute(
+        "SELECT regs.parcella_id, regs.litres, auth_user.email FROM regs "
+        "JOIN auth_user ON auth_user.id = regs.usuari_id WHERE regs.id = ?",
+        (int(sys.argv[1]),),
+    ).fetchone()
+    if row:
+        print("|".join(map(str, row)))
+' "$id"
+    fi
+}
+
+for servei in laravel django; do
+    if [[ "$servei" == laravel ]]; then
+        base=http://127.0.0.1:8087
+        ui=/docs/api
+        esquema=/docs/api.json
+    else
+        base=http://127.0.0.1:8088
+        ui=/api/docs/
+        esquema='/api/schema/?format=json'
+    fi
+    printf '\n%s\n' "$servei"
+    responsable=$(docker compose exec -T "$servei" cat /data/token-responsable)
+    altre=$(docker compose exec -T "$servei" cat /data/token-altre)
+    URL_REG="$base/api/v1/parcelles/3/regs"
+
+    peticio 200 visor "$base$ui"
+    peticio 200 openapi "$base$esquema"
+    peticio 200 cataleg "$base/api/v1/parcelles"
+    abans=$(estat_db "$servei" 0)
+
+    post=(-H 'Content-Type: application/json')
+    permes=(-H "Authorization: Bearer $responsable")
+    id=$(peticio 201 creat "$URL_REG" "${post[@]}" "${permes[@]}" -d '{"litres":12}')
+    esperat=$(printf '%s\n3|12|responsable@example.test' "$((abans + 1))")
+    [[ $(estat_db "$servei" "$id") == "$esperat" ]] || {
+        printf 'El reg creat no coincidix amb la fila guardada.\n' >&2
+        exit 1
+    }
+
+    peticio 401 error "$URL_REG" "${post[@]}" -d '{"litres":12}'
+    peticio 401 error "$URL_REG" "${post[@]}" -H 'Authorization: Bearer token-invalid' -d '{"litres":12}'
+    peticio 403 error "$URL_REG" "${post[@]}" -H "Authorization: Bearer $altre" -d '{"litres":12}'
+    peticio 404 error "$base/api/v1/parcelles/999999/regs" "${post[@]}" "${permes[@]}" -d '{"litres":12}'
+    peticio 422 validacio "$URL_REG" "${post[@]}" "${permes[@]}" -d '{"litres":0}'
+    peticio 422 validacio "$URL_REG" "${post[@]}" "${permes[@]}" -d '{"litres":"12"}'
+    if [[ "$servei" == django ]]; then
+        peticio 400 error "$URL_REG" "${post[@]}" "${permes[@]}" -d '{"litres":'
+        peticio 415 error "$URL_REG" -H 'Content-Type: text/plain' "${permes[@]}" -d 'litres=12'
+    fi
+
+    [[ $(estat_db "$servei" "$id") == "$esperat" ]] || {
+        printf 'Una petició rebutjada ha alterat els regs.\n' >&2
+        exit 1
+    }
+    printf '  SQLite: el reg %s s’ha guardat i els errors no han creat cap fila.\n' "$id"
+done

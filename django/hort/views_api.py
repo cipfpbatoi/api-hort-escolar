@@ -1,0 +1,73 @@
+from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import extend_schema
+from rest_framework.authentication import TokenAuthentication
+from rest_framework.decorators import (
+    api_view, authentication_classes, parser_classes, permission_classes, renderer_classes,
+)
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.parsers import JSONParser
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.renderers import JSONRenderer
+from rest_framework.response import Response
+
+from .models import Parcella, Reg
+from .serializers import (
+    CatalegRespostaSerializer, ErrorHTTPSerializer, ErrorValidacioSerializer,
+    ParcellaSerializer, RegEntradaSerializer, RegRespostaSerializer,
+)
+
+
+class BearerAuthentication(TokenAuthentication):
+    keyword = "Bearer"
+
+
+@extend_schema(
+    operation_id="llistaParcelles",
+    summary="Consulta el catàleg públic de parcel·les",
+    responses={200: CatalegRespostaSerializer},
+)
+@api_view(["GET"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+@renderer_classes([JSONRenderer])
+def cataleg(request):
+    parcelles = Parcella.objects.order_by("id")
+    return Response({"data": ParcellaSerializer(parcelles, many=True).data})
+
+
+@extend_schema(
+    operation_id="registraReg",
+    summary="Registra un reg en una parcel·la",
+    description="La persona autenticada ha de ser la responsable de la parcel·la.",
+    request=RegEntradaSerializer,
+    responses={
+        201: RegRespostaSerializer,
+        400: ErrorHTTPSerializer,
+        401: ErrorHTTPSerializer,
+        403: ErrorHTTPSerializer,
+        404: ErrorHTTPSerializer,
+        415: ErrorHTTPSerializer,
+        422: ErrorValidacioSerializer,
+    },
+)
+@api_view(["POST"])
+@authentication_classes([BearerAuthentication])
+@permission_classes([IsAuthenticated])
+@parser_classes([JSONParser])
+@renderer_classes([JSONRenderer])
+def registrar_reg(request, parcella_id):
+    parcella = get_object_or_404(Parcella, pk=parcella_id)
+    if parcella.responsable_id != request.user.pk:
+        raise PermissionDenied("Només la persona responsable pot registrar un reg.")
+
+    entrada = RegEntradaSerializer(data=request.data)
+    if not entrada.is_valid():
+        return Response({"errors": entrada.errors}, status=422)
+
+    reg = Reg.objects.create(
+        parcella=parcella, usuari=request.user, litres=entrada.validated_data["litres"]
+    )
+    return Response(
+        {"data": {"id": reg.pk, "parcella_id": reg.parcella_id, "litres": reg.litres}},
+        status=201,
+    )

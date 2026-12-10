@@ -1,0 +1,10 @@
+{
+  "usuaris": [
+    {"nom": "responsable", "email": "responsable@example.test"},
+    {"nom": "altre", "email": "altre@example.test"}
+  ],
+  "parcelles": [
+    {"id": 3, "nom": "Aromàtiques", "responsable": "responsable"},
+    {"id": 7, "nom": "Hortalisses d’hivern", "responsable": "altre"}
+  ]
+}
