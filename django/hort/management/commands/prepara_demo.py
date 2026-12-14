@@ -16,12 +16,11 @@ class Command(BaseCommand):
         usuaris = {}
         for compte in dades["usuaris"]:
             nom = compte["nom"]
-            usuari, creat = get_user_model().objects.get_or_create(
+            usuari, _ = get_user_model().objects.update_or_create(
                 username=nom, defaults={"email": compte["email"]}
             )
-            if creat:
-                usuari.set_unusable_password()
-                usuari.save(update_fields=["password"])
+            usuari.set_password(compte["password"])
+            usuari.save(update_fields=["password"])
 
             usuaris[nom] = usuari
             Token.objects.filter(user=usuari).delete()

@@ -1,7 +1,7 @@
 {
   "usuaris": [
-    {"nom": "responsable", "email": "responsable@example.test"},
-    {"nom": "altre", "email": "altre@example.test"}
+    {"nom": "responsable", "email": "responsable@example.test", "password": "hort-demo-2026"},
+    {"nom": "altre", "email": "altre@example.test", "password": "hort-demo-2026"}
   ],
   "parcelles": [
     {"id": 3, "nom": "Aromàtiques", "responsable": "responsable"},

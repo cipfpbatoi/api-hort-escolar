@@ -22,8 +22,17 @@ def comprova(es_cas, cos):
         assert set(reg) == {"id", "parcella_id", "litres"}, reg
         assert type(reg["id"]) is int and reg["id"] > 0, reg
         assert reg["parcella_id"] == 3 and reg["litres"] == 18, reg
+    elif es_cas == "login":
+        dades = cos["data"]
+        assert set(dades) == {"token", "token_type"}, dades
+        assert isinstance(dades["token"], str) and dades["token"], dades
+        assert dades["token_type"] == "Bearer", dades
+        print(dades["token"])
     elif es_cas == "validacio":
         errors = cos["errors"]["litres"]
+        assert errors and isinstance(errors, list) and all(isinstance(e, str) for e in errors), cos
+    elif es_cas == "validacio_email":
+        errors = cos["errors"]["email"]
         assert errors and isinstance(errors, list) and all(isinstance(e, str) for e in errors), cos
     elif es_cas == "error":
         assert isinstance(cos.get("message", cos.get("detail")), str), cos
@@ -38,12 +47,18 @@ def comprova(es_cas, cos):
         )
         actualitzacio = gestio["patch"]
         eliminacio = gestio["delete"]
+        login = next(v["post"] for k, v in cos["paths"].items() if k.endswith("/login"))
+        logout = next(v["post"] for k, v in cos["paths"].items() if k.endswith("/logout"))
         assert "200" in consulta["responses"], consulta
         assert {"201", "401", "403", "404", "422"} <= creacio["responses"].keys(), creacio
         assert {"200", "401", "403", "404", "422"} <= actualitzacio["responses"].keys(), actualitzacio
         assert {"204", "401", "403", "404"} <= eliminacio["responses"].keys(), eliminacio
+        assert {"200", "401", "422"} <= login["responses"].keys(), login
+        assert {"204", "401"} <= logout["responses"].keys(), logout
         acces_cataleg = consulta.get("security", cos.get("security", []))
         assert not acces_cataleg or {} in acces_cataleg, consulta
+        acces_login = login.get("security", cos.get("security", []))
+        assert not acces_login or {} in acces_login, login
         seguretat = creacio.get("security", cos.get("security", []))
         assert seguretat and {} not in seguretat, creacio
         esquemes = cos["components"]["securitySchemes"]
@@ -55,13 +70,17 @@ def comprova(es_cas, cos):
         if "$ref" in esquema:
             esquema = cos["components"]["schemas"][esquema["$ref"].rsplit("/", 1)[-1]]
         assert "litres" in esquema["required"], esquema
-        for operacio in (actualitzacio, eliminacio):
+        for operacio in (actualitzacio, eliminacio, logout):
             seguretat = operacio.get("security", cos.get("security", []))
             assert seguretat and {} not in seguretat, operacio
         esquema = actualitzacio["requestBody"]["content"]["application/json"]["schema"]
         if "$ref" in esquema:
             esquema = cos["components"]["schemas"][esquema["$ref"].rsplit("/", 1)[-1]]
         assert "litres" in esquema["required"], esquema
+        esquema = login["requestBody"]["content"]["application/json"]["schema"]
+        if "$ref" in esquema:
+            esquema = cos["components"]["schemas"][esquema["$ref"].rsplit("/", 1)[-1]]
+        assert {"email", "password"} <= set(esquema["required"]), esquema
     else:
         raise ValueError(f"Cas desconegut: {es_cas}")
 

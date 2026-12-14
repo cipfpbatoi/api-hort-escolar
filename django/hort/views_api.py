@@ -1,6 +1,8 @@
+from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework.authentication import TokenAuthentication
+from rest_framework.authtoken.models import Token
 from rest_framework.decorators import (
     api_view, authentication_classes, parser_classes, permission_classes, renderer_classes,
 )
@@ -15,6 +17,8 @@ from .serializers import (
     CatalegRespostaSerializer,
     ErrorHTTPSerializer,
     ErrorValidacioSerializer,
+    LoginEntradaSerializer,
+    LoginRespostaSerializer,
     ParcellaSerializer,
     RegEntradaSerializer,
     RegPublicSerializer,
@@ -24,6 +28,51 @@ from .serializers import (
 
 class BearerAuthentication(TokenAuthentication):
     keyword = "Bearer"
+
+
+@extend_schema(
+    operation_id="iniciaSessio",
+    summary="Inicia sessió i retorna un token Bearer",
+    request=LoginEntradaSerializer,
+    responses={
+        200: LoginRespostaSerializer,
+        400: ErrorHTTPSerializer,
+        401: ErrorHTTPSerializer,
+        415: ErrorHTTPSerializer,
+        422: ErrorValidacioSerializer,
+    },
+)
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+@parser_classes([JSONParser])
+@renderer_classes([JSONRenderer])
+def login(request):
+    entrada = LoginEntradaSerializer(data=request.data)
+    if not entrada.is_valid():
+        return Response({"errors": entrada.errors}, status=422)
+
+    usuari = get_user_model().objects.filter(email=entrada.validated_data["email"]).first()
+    if usuari is None or not usuari.check_password(entrada.validated_data["password"]):
+        return Response({"detail": "Credencials incorrectes."}, status=401)
+
+    token, _ = Token.objects.get_or_create(user=usuari)
+    return Response({"data": {"token": token.key, "token_type": "Bearer"}})
+
+
+@extend_schema(
+    operation_id="tancaSessio",
+    summary="Revoca el token Bearer actual",
+    request=None,
+    responses={204: None, 401: ErrorHTTPSerializer},
+)
+@api_view(["POST"])
+@authentication_classes([BearerAuthentication])
+@permission_classes([IsAuthenticated])
+@renderer_classes([JSONRenderer])
+def logout(request):
+    request.auth.delete()
+    return Response(status=204)
 
 
 @extend_schema(

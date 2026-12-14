@@ -27,18 +27,47 @@ bash comprova.sh
 
 Les dues API tenen l’URL base `/api/v1` en el seu port. La parcel·la `3` és «Aromàtiques» i correspon al compte `responsable`. El compte `altre` té una credencial vàlida i és responsable de la parcel·la `7`.
 
-## Credencials i demostració
+## Inici i tancament de sessió
 
-Cada servici genera els seus tokens quan arranca. Per fer la prova des del visor de Laravel o Django, consulta el token del servici corresponent:
+La demo prepara dos comptes locals. La contrasenya és només per a este entorn didàctic:
+
+| Compte | Contrasenya | Parcel·la pròpia |
+|---|---|---|
+| `responsable@example.test` | `hort-demo-2026` | 3, Aromàtiques |
+| `altre@example.test` | `hort-demo-2026` | 7, Hortalisses d’hivern |
+
+Demana un token al mateix framework que vulgues provar:
+
+```bash
+BASE_URL=http://127.0.0.1:8087 # Laravel; usa 8088 per a Django
+curl -sS "$BASE_URL/api/v1/login" \
+  -H 'Accept: application/json' -H 'Content-Type: application/json' \
+  -d '{"email":"responsable@example.test","password":"hort-demo-2026"}'
+```
+
+La resposta és `200` i té la forma següent:
+
+```json
+{"data":{"token":"…","token_type":"Bearer"}}
+```
+
+Envia el valor com a `Authorization: Bearer <token>`. Quan acabes, `POST /api/v1/logout` revoca el token actual i retorna `204`:
+
+```bash
+curl -sS -i -X POST "$BASE_URL/api/v1/logout" \
+  -H 'Accept: application/json' -H "Authorization: Bearer $TOKEN"
+```
+
+Com a recurs auxiliar, cada servici també deixa un token inicial en els fitxers següents. És útil si vols començar directament pel CRUD sense explicar encara el login:
 
 ```bash
 docker compose exec -T laravel cat /data/token-responsable
 docker compose exec -T django cat /data/token-responsable
 ```
 
-Per provar la denegació, canvia el nom de fitxer a `/data/token-altre`. Posa el valor de prova en **Authorize** o envia’l com a `Authorization: Bearer <token>`. Els ports de la demo estan publicats en loopback i les credencials són locals. Tracta-les com a valors d’un sol entorn i omet-les de captures i commits.
+Per provar la denegació, canvia el nom de fitxer a `/data/token-altre`. Després d’un `logout`, el token revocat ja no és vàlid; torna a fer `login` per obtindre’n un. Posa el valor de prova en **Authorize** o envia’l com a `Authorization: Bearer <token>`. Els ports de la demo estan publicats en loopback i estes credencials són exclusivament locals.
 
-El script comprova les dues pàgines de documentació, l’OpenAPI generat i les respostes HTTP. En cada framework, una execució crea un reg de 12 litres, l’actualitza a 18 i l’elimina. Després de cada operació verifica SQLite i comprova que els intents denegats o invàlids no alteren els regs. La prova funciona encara que ja hi haja regs d’una execució anterior. Executa-la amb la base de dades de demo i sense altres peticions d’escriptura en paral·lel.
+El script inicia sessió amb els dos comptes, comprova credencials incorrectes, i valida les dues pàgines de documentació, l’OpenAPI generat i les respostes HTTP. En cada framework, una execució crea un reg de 12 litres, l’actualitza a 18 i l’elimina. Finalment tanca la sessió i comprova que el token revocat rep `401`. Després de cada operació verifica SQLite i comprova que els intents denegats o invàlids no alteren els regs. La prova funciona encara que ja hi haja regs d’una execució anterior. Executa-la amb la base de dades de demo i sense altres peticions d’escriptura en paral·lel.
 
 Para l’entorn amb `docker compose stop` si vols conservar les dades per a la pròxima arrancada. `docker compose down` elimina els contenidors i, amb ells, les dues bases SQLite de la demo.
 
@@ -47,6 +76,7 @@ Para l’entorn amb `docker compose stop` si vols conservar les dades per a la p
 | Peça | Laravel | Django |
 |---|---|---|
 | Rutes de l’API | [routes/api.php](laravel/routes/api.php) | [hort/urls_api.py](django/hort/urls_api.py) |
+| Login i logout | [AuthController.php](laravel/app/Http/Controllers/AuthController.php) | [views_api.py](django/hort/views_api.py) |
 | Consulta i escriptura | [HortController.php](laravel/app/Http/Controllers/HortController.php) | [views_api.py](django/hort/views_api.py) |
 | Serialització | [API Resources](laravel/app/Http/Resources) | [serializers.py](django/hort/serializers.py) |
 | Permís per parcel·la | [ParcellaPolicy.php](laravel/app/Policies/ParcellaPolicy.php) | [Vistes protegides](django/hort/views_api.py) |

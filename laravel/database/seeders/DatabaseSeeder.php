@@ -6,7 +6,6 @@ use App\Models\Parcella;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 
 class DatabaseSeeder extends Seeder
 {
@@ -16,12 +15,12 @@ class DatabaseSeeder extends Seeder
         $usuaris = [];
 
         foreach ($dades['usuaris'] as $compte) {
-            $usuari = User::query()->firstOrCreate(
+            $usuari = User::query()->updateOrCreate(
                 ['email' => $compte['email']],
-                ['name' => $compte['nom'], 'password' => Hash::make(Str::random(32))],
+                ['name' => $compte['nom'], 'password' => Hash::make($compte['password'])],
             );
             $usuaris[$compte['nom']] = $usuari;
-            $usuari->tokens()->where('name', 'hort-demo')->delete();
+            $usuari->tokens()->delete();
             $token = $usuari->createToken('hort-demo')->plainTextToken;
             $fitxer = '/data/token-'.$compte['nom'];
             file_put_contents($fitxer, $token);

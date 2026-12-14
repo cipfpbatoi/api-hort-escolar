@@ -1,9 +1,14 @@
 <?php
 
+use App\Http\Controllers\AuthController;
 use App\Http\Controllers\HortController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
+    Route::post('/login', [AuthController::class, 'login'])->name('auth.login');
+    Route::post('/logout', [AuthController::class, 'logout'])
+        ->middleware('auth:sanctum')
+        ->name('auth.logout');
     Route::get('/parcelles', [HortController::class, 'index'])->name('parcelles.index');
     Route::post('/parcelles/{id}/regs', [HortController::class, 'store'])
         ->whereNumber('id')

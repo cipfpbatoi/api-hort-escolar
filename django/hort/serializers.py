@@ -13,6 +13,20 @@ class CatalegRespostaSerializer(serializers.Serializer):
     data = ParcellaSerializer(many=True)
 
 
+class LoginEntradaSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    password = serializers.CharField(write_only=True)
+
+
+class TokenPublicSerializer(serializers.Serializer):
+    token = serializers.CharField()
+    token_type = serializers.CharField()
+
+
+class LoginRespostaSerializer(serializers.Serializer):
+    data = TokenPublicSerializer()
+
+
 class EnterJSON(serializers.IntegerField):
     def to_internal_value(self, data):
         if type(data) is not int:

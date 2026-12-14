@@ -70,13 +70,21 @@ for servei in laravel django; do
         esquema='/api/schema/?format=json'
     fi
     printf '\n%s\n' "$servei"
-    responsable=$(docker compose exec -T "$servei" cat /data/token-responsable)
-    altre=$(docker compose exec -T "$servei" cat /data/token-altre)
+    URL_LOGIN="$base/api/v1/login"
+    URL_LOGOUT="$base/api/v1/logout"
     URL_REG="$base/api/v1/parcelles/3/regs"
 
     peticio 200 visor "$base$ui"
     peticio 200 openapi "$base$esquema"
     peticio 200 cataleg "$base/api/v1/parcelles"
+    login=(-H 'Content-Type: application/json')
+    responsable=$(peticio 200 login "$URL_LOGIN" "${login[@]}" \
+        -d '{"email":"responsable@example.test","password":"hort-demo-2026"}')
+    altre=$(peticio 200 login "$URL_LOGIN" "${login[@]}" \
+        -d '{"email":"altre@example.test","password":"hort-demo-2026"}')
+    peticio 401 error "$URL_LOGIN" "${login[@]}" \
+        -d '{"email":"responsable@example.test","password":"incorrecta"}'
+    peticio 422 validacio_email "$URL_LOGIN" "${login[@]}" -d '{"password":"hort-demo-2026"}'
     abans=$(estat_db "$servei" 0)
 
     post=(-H 'Content-Type: application/json')
@@ -124,5 +132,7 @@ for servei in laravel django; do
         printf 'El DELETE no ha eliminat només el reg esperat.\n' >&2
         exit 1
     }
+    peticio 204 sense_cos "$URL_LOGOUT" -X POST "${permes[@]}"
+    peticio 401 error "$URL_REG" "${post[@]}" "${permes[@]}" -d '{"litres":12}'
     printf '  SQLite: el reg %s s’ha creat, actualitzat i eliminat; els errors no han alterat les dades.\n' "$id"
 done
