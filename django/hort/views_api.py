@@ -12,8 +12,13 @@ from rest_framework.response import Response
 
 from .models import Parcella, Reg
 from .serializers import (
-    CatalegRespostaSerializer, ErrorHTTPSerializer, ErrorValidacioSerializer,
-    ParcellaSerializer, RegEntradaSerializer, RegRespostaSerializer,
+    CatalegRespostaSerializer,
+    ErrorHTTPSerializer,
+    ErrorValidacioSerializer,
+    ParcellaSerializer,
+    RegEntradaSerializer,
+    RegPublicSerializer,
+    RegRespostaSerializer,
 )
 
 
@@ -68,6 +73,59 @@ def registrar_reg(request, parcella_id):
         parcella=parcella, usuari=request.user, litres=entrada.validated_data["litres"]
     )
     return Response(
-        {"data": {"id": reg.pk, "parcella_id": reg.parcella_id, "litres": reg.litres}},
+        {"data": RegPublicSerializer(reg).data},
         status=201,
     )
+
+
+@extend_schema(
+    methods=["PATCH"],
+    operation_id="actualitzaReg",
+    summary="Actualitza parcialment un reg d'una parcel·la",
+    description="La persona autenticada ha de ser la responsable de la parcel·la.",
+    request=RegEntradaSerializer,
+    responses={
+        200: RegRespostaSerializer,
+        400: ErrorHTTPSerializer,
+        401: ErrorHTTPSerializer,
+        403: ErrorHTTPSerializer,
+        404: ErrorHTTPSerializer,
+        415: ErrorHTTPSerializer,
+        422: ErrorValidacioSerializer,
+    },
+)
+@extend_schema(
+    methods=["DELETE"],
+    operation_id="eliminaReg",
+    summary="Elimina un reg d'una parcel·la",
+    description="La persona autenticada ha de ser la responsable de la parcel·la.",
+    request=None,
+    responses={
+        204: None,
+        401: ErrorHTTPSerializer,
+        403: ErrorHTTPSerializer,
+        404: ErrorHTTPSerializer,
+    },
+)
+@api_view(["PATCH", "DELETE"])
+@authentication_classes([BearerAuthentication])
+@permission_classes([IsAuthenticated])
+@parser_classes([JSONParser])
+@renderer_classes([JSONRenderer])
+def gestionar_reg(request, parcella_id, reg_id):
+    parcella = get_object_or_404(Parcella, pk=parcella_id)
+    if parcella.responsable_id != request.user.pk:
+        raise PermissionDenied("Només la persona responsable pot gestionar els regs.")
+
+    reg = get_object_or_404(Reg, pk=reg_id, parcella=parcella)
+    if request.method == "PATCH":
+        entrada = RegEntradaSerializer(data=request.data)
+        if not entrada.is_valid():
+            return Response({"errors": entrada.errors}, status=422)
+
+        reg.litres = entrada.validated_data["litres"]
+        reg.save(update_fields=["litres"])
+        return Response({"data": RegPublicSerializer(reg).data})
+
+    reg.delete()
+    return Response(status=204)

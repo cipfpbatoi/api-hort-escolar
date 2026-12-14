@@ -7,7 +7,7 @@ use App\Models\User;
 
 class ParcellaPolicy
 {
-    public function registrarReg(User $user, Parcella $parcella): bool
+    public function gestionarRegs(User $user, Parcella $parcella): bool
     {
         return $parcella->responsable_id === $user->id;
     }

@@ -17,6 +17,11 @@ def comprova(es_cas, cos):
         assert type(reg["id"]) is int and reg["id"] > 0, reg
         assert reg["parcella_id"] == 3 and reg["litres"] == 12, reg
         print(reg["id"])
+    elif es_cas == "actualitzat":
+        reg = cos["data"]
+        assert set(reg) == {"id", "parcella_id", "litres"}, reg
+        assert type(reg["id"]) is int and reg["id"] > 0, reg
+        assert reg["parcella_id"] == 3 and reg["litres"] == 18, reg
     elif es_cas == "validacio":
         errors = cos["errors"]["litres"]
         assert errors and isinstance(errors, list) and all(isinstance(e, str) for e in errors), cos
@@ -27,8 +32,16 @@ def comprova(es_cas, cos):
         creacio = next(
             v["post"] for k, v in cos["paths"].items() if re.search(r"/parcelles/\{[^}]+\}/regs$", k)
         )
+        gestio = next(
+            v for k, v in cos["paths"].items()
+            if re.search(r"/parcelles/\{[^}]+\}/regs/\{[^}]+\}$", k)
+        )
+        actualitzacio = gestio["patch"]
+        eliminacio = gestio["delete"]
         assert "200" in consulta["responses"], consulta
         assert {"201", "401", "403", "404", "422"} <= creacio["responses"].keys(), creacio
+        assert {"200", "401", "403", "404", "422"} <= actualitzacio["responses"].keys(), actualitzacio
+        assert {"204", "401", "403", "404"} <= eliminacio["responses"].keys(), eliminacio
         acces_cataleg = consulta.get("security", cos.get("security", []))
         assert not acces_cataleg or {} in acces_cataleg, consulta
         seguretat = creacio.get("security", cos.get("security", []))
@@ -39,6 +52,13 @@ def comprova(es_cas, cos):
             for requisit in seguretat for nom in requisit
         ), seguretat
         esquema = creacio["requestBody"]["content"]["application/json"]["schema"]
+        if "$ref" in esquema:
+            esquema = cos["components"]["schemas"][esquema["$ref"].rsplit("/", 1)[-1]]
+        assert "litres" in esquema["required"], esquema
+        for operacio in (actualitzacio, eliminacio):
+            seguretat = operacio.get("security", cos.get("security", []))
+            assert seguretat and {} not in seguretat, operacio
+        esquema = actualitzacio["requestBody"]["content"]["application/json"]["schema"]
         if "$ref" in esquema:
             esquema = cos["components"]["schemas"][esquema["$ref"].rsplit("/", 1)[-1]]
         assert "litres" in esquema["required"], esquema

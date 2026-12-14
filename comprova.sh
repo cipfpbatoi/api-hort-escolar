@@ -18,7 +18,13 @@ peticio() {
         sed -n '1,12p' "$cos" >&2
         return 1
     fi
-    if [[ "$cas" != "visor" ]]; then
+    if [[ "$cas" == "sense_cos" ]]; then
+        if [[ -s "$cos" ]]; then
+            printf 'La resposta 204 conté un cos inesperat.\n' >&2
+            sed -n '1,12p' "$cos" >&2
+            return 1
+        fi
+    elif [[ "$cas" != "visor" ]]; then
         docker compose exec -T django python /demo/comprova_json.py "$cas" <"$cos"
     fi
     printf '  %s  %s\n' "$codi" "$cas" >&2
@@ -76,6 +82,7 @@ for servei in laravel django; do
     post=(-H 'Content-Type: application/json')
     permes=(-H "Authorization: Bearer $responsable")
     id=$(peticio 201 creat "$URL_REG" "${post[@]}" "${permes[@]}" -d '{"litres":12}')
+    URL_REG_CONCRET="$URL_REG/$id"
     esperat=$(printf '%s\n3|12|responsable@example.test' "$((abans + 1))")
     [[ $(estat_db "$servei" "$id") == "$esperat" ]] || {
         printf 'El reg creat no coincidix amb la fila guardada.\n' >&2
@@ -97,5 +104,25 @@ for servei in laravel django; do
         printf 'Una petició rebutjada ha alterat els regs.\n' >&2
         exit 1
     }
-    printf '  SQLite: el reg %s s’ha guardat i els errors no han creat cap fila.\n' "$id"
+
+    peticio 401 error "$URL_REG_CONCRET" -X PATCH "${post[@]}" -d '{"litres":18}'
+    peticio 403 error "$URL_REG_CONCRET" -X PATCH "${post[@]}" -H "Authorization: Bearer $altre" -d '{"litres":18}'
+    peticio 404 error "$URL_REG/999999" -X PATCH "${post[@]}" "${permes[@]}" -d '{"litres":18}'
+    peticio 422 validacio "$URL_REG_CONCRET" -X PATCH "${post[@]}" "${permes[@]}" -d '{"litres":0}'
+    peticio 200 actualitzat "$URL_REG_CONCRET" -X PATCH "${post[@]}" "${permes[@]}" -d '{"litres":18}'
+    esperat=$(printf '%s\n3|18|responsable@example.test' "$((abans + 1))")
+    [[ $(estat_db "$servei" "$id") == "$esperat" ]] || {
+        printf 'El PATCH no ha actualitzat el reg esperat.\n' >&2
+        exit 1
+    }
+
+    peticio 401 error "$URL_REG_CONCRET" -X DELETE
+    peticio 403 error "$URL_REG_CONCRET" -X DELETE -H "Authorization: Bearer $altre"
+    peticio 404 error "$URL_REG/999999" -X DELETE "${permes[@]}"
+    peticio 204 sense_cos "$URL_REG_CONCRET" -X DELETE "${permes[@]}"
+    [[ $(estat_db "$servei" "$id") == "$abans" ]] || {
+        printf 'El DELETE no ha eliminat només el reg esperat.\n' >&2
+        exit 1
+    }
+    printf '  SQLite: el reg %s s’ha creat, actualitzat i eliminat; els errors no han alterat les dades.\n' "$id"
 done

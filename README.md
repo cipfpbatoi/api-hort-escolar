@@ -1,6 +1,6 @@
 # Demo de l’API de l’hort escolar
 
-Dos projectes locals implementen el mateix cas dels apunts del Repte 4. Una base SQLite per framework es crea amb dades de prova. Qualsevol client pot consultar les parcel·les i només la persona responsable d’una parcel·la pot registrar-hi un reg.
+Dos projectes locals implementen el mateix cas dels apunts del Repte 4. Una base SQLite per framework es crea amb dades de prova. Qualsevol client pot consultar les parcel·les i només la persona responsable d’una parcel·la pot crear, actualitzar o eliminar els seus regs.
 
 ## Arrancada
 
@@ -29,7 +29,7 @@ docker compose exec -T django cat /data/token-responsable
 
 Per provar la denegació, canvia el nom de fitxer a `/data/token-altre`. Posa el valor de prova en **Authorize** o envia’l com a `Authorization: Bearer <token>`. Els ports de la demo estan publicats en loopback i les credencials són locals. Tracta-les com a valors d’un sol entorn i omet-les de captures i commits.
 
-El script comprova les dues pàgines de documentació, l’OpenAPI generat i les respostes HTTP. En cada framework, una execució crea un reg de 12 litres, verifica en SQLite la parcel·la, l’usuari i els litres, i comprova que els intents denegats o invàlids no alteren els regs. La prova funciona encara que ja hi haja regs d’una execució anterior. Executa-la amb la base de dades de demo i sense altres peticions d’escriptura en paral·lel.
+El script comprova les dues pàgines de documentació, l’OpenAPI generat i les respostes HTTP. En cada framework, una execució crea un reg de 12 litres, l’actualitza a 18 i l’elimina. Després de cada operació verifica SQLite i comprova que els intents denegats o invàlids no alteren els regs. La prova funciona encara que ja hi haja regs d’una execució anterior. Executa-la amb la base de dades de demo i sense altres peticions d’escriptura en paral·lel.
 
 Para l’entorn amb `docker compose stop` si vols conservar les dades per a la pròxima arrancada. `docker compose down` elimina els contenidors i, amb ells, les dues bases SQLite de la demo.
 
@@ -38,8 +38,9 @@ Para l’entorn amb `docker compose stop` si vols conservar les dades per a la p
 | Peça | Laravel | Django |
 |---|---|---|
 | Rutes de l’API | [routes/api.php](laravel/routes/api.php) | [hort/urls_api.py](django/hort/urls_api.py) |
-| Consulta i registre | [HortController.php](laravel/app/Http/Controllers/HortController.php) | [views_api.py](django/hort/views_api.py) |
-| Permís per parcel·la | [ParcellaPolicy.php](laravel/app/Policies/ParcellaPolicy.php) | [registrar_reg en views_api.py](django/hort/views_api.py) |
+| Consulta i escriptura | [HortController.php](laravel/app/Http/Controllers/HortController.php) | [views_api.py](django/hort/views_api.py) |
+| Serialització | [API Resources](laravel/app/Http/Resources) | [serializers.py](django/hort/serializers.py) |
+| Permís per parcel·la | [ParcellaPolicy.php](laravel/app/Policies/ParcellaPolicy.php) | [Vistes protegides](django/hort/views_api.py) |
 | Dades i prova comuna | [Dades de demo](dades-demo.json) | [Script de verificació](comprova.sh) |
 
 [Guió de cinc minuts i context de l’exemple](../../docs/04_materials/repte_04/demo_api_hort_escolar.md)

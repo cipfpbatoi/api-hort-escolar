@@ -43,4 +43,6 @@ SPECTACULAR_SETTINGS = {
     "SWAGGER_UI_DIST": "SIDECAR",
     "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
     "COMPONENT_SPLIT_REQUEST": True,
+    # En este contracte, PATCH només edita litres i una petició buida no és vàlida.
+    "COMPONENT_SPLIT_PATCH": False,
 }

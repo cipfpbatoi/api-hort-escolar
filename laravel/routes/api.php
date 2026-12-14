@@ -9,4 +9,14 @@ Route::prefix('v1')->group(function (): void {
         ->whereNumber('id')
         ->middleware('auth:sanctum')
         ->name('regs.store');
+    Route::patch('/parcelles/{parcellaId}/regs/{regId}', [HortController::class, 'update'])
+        ->whereNumber('parcellaId')
+        ->whereNumber('regId')
+        ->middleware('auth:sanctum')
+        ->name('regs.update');
+    Route::delete('/parcelles/{parcellaId}/regs/{regId}', [HortController::class, 'destroy'])
+        ->whereNumber('parcellaId')
+        ->whereNumber('regId')
+        ->middleware('auth:sanctum')
+        ->name('regs.destroy');
 });
