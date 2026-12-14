@@ -2,9 +2,18 @@
 
 Dos projectes locals implementen el mateix cas dels apunts del Repte 4. Una base SQLite per framework es crea amb dades de prova. Qualsevol client pot consultar les parcel·les i només la persona responsable d’una parcel·la pot crear, actualitzar o eliminar els seus regs.
 
+[Consulta els apunts i el guió de la demostració](https://cipfpbatoi.github.io/dwes2627/04_materials/repte_04/demo_api_hort_escolar.html).
+
 ## Arrancada
 
-Amb Docker i el complement Compose en marxa, obri un terminal en este directori. Per passar la comprovació també necessites Bash i curl.
+Clona el repositori i entra al directori. Si ja el tens, executa `git pull` en lloc de tornar-lo a clonar.
+
+```bash
+git clone https://github.com/cipfpbatoi/api-hort-escolar.git
+cd api-hort-escolar
+```
+
+Amb Docker i el complement Compose en marxa, executa la demo. Per passar la comprovació també necessites Bash i curl.
 
 ```bash
 docker compose up --build --wait
@@ -43,4 +52,4 @@ Para l’entorn amb `docker compose stop` si vols conservar les dades per a la p
 | Permís per parcel·la | [ParcellaPolicy.php](laravel/app/Policies/ParcellaPolicy.php) | [Vistes protegides](django/hort/views_api.py) |
 | Dades i prova comuna | [Dades de demo](dades-demo.json) | [Script de verificació](comprova.sh) |
 
-[Guió de cinc minuts i context de l’exemple](../../docs/04_materials/repte_04/demo_api_hort_escolar.md)
+[Guió de cinc minuts i context de l’exemple](https://cipfpbatoi.github.io/dwes2627/04_materials/repte_04/demo_api_hort_escolar.html)
