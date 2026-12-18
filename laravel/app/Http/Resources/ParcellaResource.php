@@ -12,6 +12,7 @@ class ParcellaResource extends JsonResource
         return [
             'id' => (int) $this->id,
             'nom' => $this->nom,
+            'responsable' => $this->responsable->name,
         ];
     }
 }

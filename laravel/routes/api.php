@@ -10,6 +10,9 @@ Route::prefix('v1')->group(function (): void {
         ->middleware('auth:sanctum')
         ->name('auth.logout');
     Route::get('/parcelles', [HortController::class, 'index'])->name('parcelles.index');
+    Route::get('/parcelles/{parcella}', [HortController::class, 'show'])
+        ->whereNumber('id')
+        ->name('parcelles.show');
     Route::post('/parcelles/{id}/regs', [HortController::class, 'store'])
         ->whereNumber('id')
         ->middleware('auth:sanctum')

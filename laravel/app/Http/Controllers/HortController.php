@@ -21,9 +21,15 @@ class HortController
     {
         $parcelles = Parcella::query()
             ->orderBy('id')
-            ->get(['id', 'nom']);
+            ->get();
 
         return ParcellaResource::collection($parcelles);
+    }
+
+    #[Response(200, 'Parcel·les ordenades per identificador.', type: 'array{data: list<array{id: int, nom: string}>}')]
+    public function show(Parcella $parcella): ParcellaResource
+    {
+        return new ParcellaResource($parcella);
     }
 
     /**
